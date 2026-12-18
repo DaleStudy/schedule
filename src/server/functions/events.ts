@@ -6,6 +6,7 @@ import { getDb } from '../../db'
 import { events, participants, availabilitySlots } from '../../db/schema'
 import { generateEventId, generateAdminToken } from '../../lib/tokens'
 import { nowUTC } from '../../lib/time'
+import { findPublicEvent, findMyEvents } from '../event-queries'
 
 export const createEvent = createServerFn({ method: 'POST' })
   .validator(
@@ -46,41 +47,9 @@ export const createEvent = createServerFn({ method: 'POST' })
 export const getEvent = createServerFn({ method: 'GET' })
   .validator((input: { eventId: string }) => input)
   .handler(async ({ data }) => {
-    const db = getDb(env.DB)
-
-    const event = await db.query.events.findFirst({
-      where: eq(events.id, data.eventId),
-    })
+    const event = await findPublicEvent(getDb(env.DB), data.eventId)
     if (!event) throw notFound()
-
-    const eventParticipants = await db.query.participants.findMany({
-      where: eq(participants.eventId, data.eventId),
-    })
-
-    const allSlots = await db.query.availabilitySlots.findMany({
-      where: eq(availabilitySlots.eventId, data.eventId),
-    })
-
-    // 슬롯에 참여자 이름 매핑
-    const participantMap = new Map(
-      eventParticipants.map((p) => [p.id, p.name]),
-    )
-
-    return {
-      ...event,
-      participants: eventParticipants.map((p) => ({
-        id: p.id,
-        name: p.name,
-        respondedAt: p.respondedAt,
-        timezone: p.timezone,
-      })),
-      slots: allSlots.map((s) => ({
-        participantName: participantMap.get(s.participantId) ?? '',
-        startAt: s.startAt,
-        endAt: s.endAt,
-        status: s.status,
-      })),
-    }
+    return event
   })
 
 export const getEventByAdminToken = createServerFn({ method: 'GET' })
@@ -286,64 +255,4 @@ export const updateEvent = createServerFn({ method: 'POST' })
 
 export const getMyEvents = createServerFn({ method: 'POST' })
   .validator((input: { email: string }) => input)
-  .handler(async ({ data }) => {
-    if (!data.email) return []
-    const db = getDb(env.DB)
-
-    const eventFields = {
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      eventDateStart: events.eventDateStart,
-      eventDateEnd: events.eventDateEnd,
-      responseDeadlineAt: events.responseDeadlineAt,
-      confirmedStart: events.confirmedStart,
-      confirmedEnd: events.confirmedEnd,
-      createdAt: events.createdAt,
-    }
-
-    // 주최자 이벤트
-    const organizerEvents = await db
-      .select({ ...eventFields, adminToken: events.adminToken })
-      .from(events)
-      .where(eq(events.organizerEmail, data.email))
-      .all()
-
-    // 참여자 이벤트
-    const participantRows = await db
-      .select(eventFields)
-      .from(participants)
-      .innerJoin(events, eq(participants.eventId, events.id))
-      .where(eq(participants.email, data.email))
-      .all()
-
-    const organizerIds = new Set(organizerEvents.map((e) => e.id))
-
-    type EventResult = {
-      id: string
-      title: string
-      status: string
-      role: 'admin' | 'participant'
-      adminToken: string | null
-      eventDateStart: string
-      eventDateEnd: string
-      responseDeadlineAt: string
-      confirmedStart: string | null
-      confirmedEnd: string | null
-      createdAt: string
-    }
-
-    const results: EventResult[] = []
-
-    for (const e of organizerEvents) {
-      results.push({ ...e, role: 'admin' })
-    }
-    for (const e of participantRows) {
-      if (!organizerIds.has(e.id)) {
-        results.push({ ...e, role: 'participant', adminToken: null })
-      }
-    }
-
-    results.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    return results
-  })
+  .handler(async ({ data }) => findMyEvents(getDb(env.DB), data.email))

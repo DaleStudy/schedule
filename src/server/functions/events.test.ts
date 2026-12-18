@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite'
 import { drizzle } from 'drizzle-orm/bun-sqlite'
 import { eq, and } from 'drizzle-orm'
 import * as schema from '../../db/schema'
+import { findPublicEvent, findMyEvents } from '../event-queries'
 
 const { events, participants, availabilitySlots } = schema
 
@@ -198,7 +199,7 @@ describe('이벤트 수정', () => {
   })
 })
 
-describe('organizerEmail 기반 조회', () => {
+describe('이메일로 내 모임 조회', () => {
   let db: ReturnType<typeof createTestDb>
 
   beforeEach(() => {
@@ -210,25 +211,51 @@ describe('organizerEmail 기반 조회', () => {
     seedParticipant(db, 'p2', 'event-3', '달레', 'dale@test.com')
   })
 
-  it('organizerEmail로 주최 이벤트 조회', () => {
-    const result = db.select().from(events).where(eq(events.organizerEmail, 'dale@test.com')).all()
-    expect(result).toHaveLength(1)
-    expect(result[0].id).toBe('event-1')
+  it('주최한 모임과 참여한 모임을 역할과 함께 반환', async () => {
+    const result = await findMyEvents(db, 'dale@test.com')
+    expect(result.map((e) => [e.id, e.role]).sort()).toEqual([
+      ['event-1', 'admin'],
+      ['event-2', 'participant'],
+      ['event-3', 'participant'],
+    ])
   })
 
-  it('참여자 이메일로 참여 이벤트 조회', () => {
-    const result = db
-      .select({ eventId: participants.eventId })
-      .from(participants)
-      .where(eq(participants.email, 'dale@test.com'))
-      .all()
-    expect(result).toHaveLength(2)
-    expect(result.map((r) => r.eventId).sort()).toEqual(['event-2', 'event-3'])
+  it('관리자 토큰과 주최자 이메일을 반환하지 않음', async () => {
+    const result = await findMyEvents(db, 'dale@test.com')
+    for (const e of result) {
+      expect(e).not.toHaveProperty('adminToken')
+      expect(e).not.toHaveProperty('organizerEmail')
+    }
   })
 
-  it('이메일 없는 이벤트는 organizerEmail 조회에 포함되지 않음', () => {
-    const result = db.select().from(events).where(eq(events.organizerEmail, '')).all()
-    expect(result).toHaveLength(1)
-    expect(result[0].id).toBe('event-3')
+  it('빈 이메일로는 이메일 없는 이벤트를 찾지 않음', async () => {
+    expect(await findMyEvents(db, '')).toEqual([])
+  })
+})
+
+describe('참여자 페이지용 이벤트 조회', () => {
+  let db: ReturnType<typeof createTestDb>
+
+  beforeEach(() => {
+    db = createTestDb()
+    seedEvent(db, 'event-1', 'dale@test.com')
+    seedParticipant(db, 'p1', 'event-1', '달레')
+  })
+
+  it('관리자 토큰과 주최자 이메일을 반환하지 않음', async () => {
+    const event = await findPublicEvent(db, 'event-1')
+    expect(event).not.toBeNull()
+    expect(event).not.toHaveProperty('adminToken')
+    expect(event).not.toHaveProperty('organizerEmail')
+    expect(JSON.stringify(event)).not.toContain('admin-event-1')
+  })
+
+  it('참여자 이메일을 반환하지 않음', async () => {
+    const event = await findPublicEvent(db, 'event-1')
+    expect(event?.participants[0]).not.toHaveProperty('email')
+  })
+
+  it('존재하지 않는 이벤트는 null', async () => {
+    expect(await findPublicEvent(db, 'nope')).toBeNull()
   })
 })
