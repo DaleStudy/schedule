@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
 import { Button, Tag, VStack, Flex, HStack, Heading, TextInput } from 'daleui'
-import { getUserProfile, saveUserProfile, saveAdminToken } from '../lib/local-events'
+import { getUserProfile, saveUserProfile, getAdminToken } from '../lib/local-events'
 import { getMyEvents } from '../server/functions/events'
 
 export const Route = createFileRoute('/')({
@@ -13,7 +13,6 @@ interface MyEvent {
   title: string
   status: string
   role: 'admin' | 'participant'
-  adminToken: string | null
   eventDateStart: string
   eventDateEnd: string
   responseDeadlineAt: string
@@ -41,9 +40,6 @@ function HomePage() {
     setIsLoading(true)
     try {
       const results = await getMyEvents({ data: { email: emailToSearch.trim() } })
-      for (const e of results) {
-        if (e.adminToken) saveAdminToken(e.id, e.adminToken)
-      }
       setMyEvents(results)
     } catch {
       setMyEvents([])
@@ -111,23 +107,27 @@ function EventSection({ title, events }: { title: string; events: MyEvent[] }) {
     <div>
       <Heading level={3} size={4} className="mb-2">{title}</Heading>
       <div className="divide-y overflow-hidden rounded-lg border">
-        {events.map((e) => (
-          <Link
-            key={`${e.id}-${e.role}`}
-            to={e.role === 'admin' ? '/$eventId/admin' : '/$eventId'}
-            params={{ eventId: e.id }}
-            search={e.role === 'admin' && e.adminToken ? { token: e.adminToken } : {}}
-            className="block px-4 py-3 hover:bg-gray-50"
-          >
-            <Flex align="center" justify="between">
-              <HStack gap="8">
-                <span className="font-medium">{e.title}</span>
-                <StatusBadge status={e.status} confirmedEnd={e.confirmedEnd} />
-              </HStack>
-              <EventDates event={e} />
-            </Flex>
-          </Link>
-        ))}
+        {events.map((e) => {
+          // 관리자 토큰은 이 브라우저에 저장돼 있을 때만 쓴다
+          const adminToken = e.role === 'admin' ? getAdminToken(e.id) : null
+          return (
+            <Link
+              key={`${e.id}-${e.role}`}
+              to={adminToken ? '/$eventId/admin' : '/$eventId'}
+              params={{ eventId: e.id }}
+              search={adminToken ? { token: adminToken } : {}}
+              className="block px-4 py-3 hover:bg-gray-50"
+            >
+              <Flex align="center" justify="between">
+                <HStack gap="8">
+                  <span className="font-medium">{e.title}</span>
+                  <StatusBadge status={e.status} confirmedEnd={e.confirmedEnd} />
+                </HStack>
+                <EventDates event={e} />
+              </Flex>
+            </Link>
+          )
+        })}
       </div>
     </div>
   )
