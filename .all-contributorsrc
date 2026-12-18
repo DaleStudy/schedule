@@ -1,0 +1,35 @@
+{
+  "projectName": "schedule",
+  "projectOwner": "DaleStudy",
+  "commit": true,
+  "repoType": "github",
+  "commitConvention": "angular",
+  "contributors": [
+    {
+      "login": "DaleSeo",
+      "name": "Dale Seo",
+      "avatar_url": "https://avatars.githubusercontent.com/u/5466341?v=4",
+      "profile": "https://github.com/DaleSeo",
+      "contributions": [
+        "code",
+        "design",
+        "doc"
+      ]
+    },
+    {
+      "login": "novacat25",
+      "name": "NovaCat",
+      "avatar_url": "https://avatars.githubusercontent.com/u/37829927?v=4",
+      "profile": "https://github.com/novacat25",
+      "contributions": [
+        "bug",
+        "ideas"
+      ]
+    }
+  ],
+  "files": [
+    "README.md"
+  ],
+  "commitType": "docs",
+  "contributorsPerLine": 7
+}
