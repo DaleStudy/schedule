@@ -63,7 +63,7 @@ function HomePage() {
         </Button>
       </Flex>
 
-      <HStack gap="8">
+      <HStack gap="8" align="stretch">
         <TextInput
           type="email"
           value={email}
@@ -71,7 +71,12 @@ function HomePage() {
           placeholder="이메일로 내 모임 찾기"
           className="flex-1"
         />
-        <Button size="sm" onClick={handleSearch} disabled={!email.trim() || isLoading}>
+        <Button
+          size="sm"
+          className="shrink-0"
+          onClick={handleSearch}
+          disabled={!email.trim() || isLoading}
+        >
           {isLoading ? '검색 중...' : '검색'}
         </Button>
       </HStack>
