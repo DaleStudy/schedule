@@ -41,6 +41,8 @@
 	// 미리보기 D1 마이그레이션 전용(db:migrate:preview). d1 migrations apply는 previews 블록의 D1을 찾지 못한다
 	"env": {
 		"migrate-preview": {
+			// 비워 두지 않으면 운영 도메인을 물려받아, 실수로 배포했을 때 도메인을 가져간다
+			"routes": [],
 			"d1_databases": [
 				{
 					"binding": "DB",
