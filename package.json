@@ -14,7 +14,8 @@
 		"cf-typegen": "wrangler types",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate:local": "wrangler d1 migrations apply schedule --local",
-		"db:migrate:remote": "wrangler d1 migrations apply schedule --remote"
+		"db:migrate:remote": "wrangler d1 migrations apply schedule --remote",
+		"db:migrate:preview": "wrangler d1 migrations apply schedule-preview --remote --env migrate-preview"
 	},
 	"dependencies": {
 		"@cloudflare/vite-plugin": "^1.63.2",
