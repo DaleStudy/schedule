@@ -13,6 +13,7 @@ bun run cf-typegen          # wrangler.jsonc 변경 후 worker-configuration.d.t
 bun run db:generate         # 스키마 변경 후 Drizzle 마이그레이션 생성
 bun run db:migrate:local    # 로컬 D1 마이그레이션
 bun run db:migrate:remote   # 운영 D1 마이그레이션
+bun run db:migrate:preview  # 미리보기 D1 마이그레이션 (보통은 PR 때 GitHub Actions 가 한다)
 bun run deploy              # 수동 배포 (아래 Deployment 참고, 보통은 쓰지 않는다)
 ```
 
@@ -24,8 +25,9 @@ bun run deploy              # 수동 배포 (아래 Deployment 참고, 보통은
 
 - 변경은 브랜치 → PR → 미리보기에서 확인 → squash merge. `main` 에 직접 push 하지 않는다.
 - `main` 에 머지되면 GitHub Actions(`.github/workflows/deploy.yml`)가 `bun run build` → `wrangler deploy` 로 배포한다. 마이그레이션은 배포에 포함되지 않으므로 스키마를 바꿨으면 머지 전에 `bun run db:migrate:remote` 를 적용한다. `bun run deploy` 는 Actions 를 쓸 수 없을 때의 수동 fallback 이다.
-- **미리보기**: 같은 저장소의 PR 을 열거나 push 하면 `.github/workflows/preview.yml` 이 `wrangler preview --name pr-<번호>` 로 `https://pr-<번호>.schedule.dalestudy.com` 을 만들고 PR 에 `preview` 환경 배포로 알린다. 오래된 미리보기는 Cloudflare 가 정리한다.
-  - 미리보기는 운영 바인딩을 물려받지 않아서 `wrangler.jsonc` 의 `previews` 블록에 따로 적는다. **미리보기도 운영 D1 을 쓴다** — 미리보기에서 만든 일정과 응답은 운영 데이터다.
+- **미리보기**: 같은 저장소의 PR 을 열거나 push 하면 `.github/workflows/preview.yml` 이 `bun run db:migrate:preview` → `wrangler preview --name pr-<번호>` 로 `https://pr-<번호>.schedule.dalestudy.com` 을 만들고 PR 에 `preview` 환경 배포로 알린다. 오래된 미리보기는 Cloudflare 가 정리한다.
+  - 미리보기는 운영 바인딩을 물려받지 않아서 `wrangler.jsonc` 의 `previews` 블록에 따로 적는다. D1 은 미리보기끼리 함께 쓰는 `schedule-preview` 다 — 운영 일정과 응답을 건드리지 않는 게 목적이다.
+  - `d1 migrations apply` 는 `previews` 블록의 D1 을 찾지 못해서, 마이그레이션은 전용 환경 `env.migrate-preview` 로 한다. 배포에는 쓰지 않는다.
 
 ## Architecture
 
